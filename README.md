@@ -2,7 +2,9 @@
 
 Bloqueie chamadas de números fora da sua agenda e números ocultos. Um app gratuito para Android, feito com Kotlin e Jetpack Compose, sem cadastro e **sem permissão de internet**.
 
-Requer **Android 10 ou superior** e um celular com suporte à identificação e ao bloqueio de chamadas.
+**[Baixar APK v1.2.0](https://github.com/renatomarinhofr/circulo-android/releases/download/v1.2.0/circulo-1.2.0-teste.apk)** · [Todas as versões](https://github.com/renatomarinhofr/circulo-android/releases)
+
+Requer **Android 10 ou superior** e um celular com suporte à identificação e ao bloqueio de chamadas. O APK disponível é uma versão de teste com assinatura de desenvolvimento.
 
 ## Telas
 
@@ -25,7 +27,8 @@ O Círculo não declara permissão `INTERNET`: contatos, histórico e diagnósti
 
 ## Instalar e ativar
 
-1. Compile ou instale o APK no celular (`app/build/outputs/apk/debug/app-debug.apk`).
+1. [Baixe o APK v1.2.0](https://github.com/renatomarinhofr/circulo-android/releases/download/v1.2.0/circulo-1.2.0-teste.apk) e abra o arquivo no celular. Se o Android solicitar, permita a instalação pelo navegador ou gerenciador de arquivos usado.
+   - **Se já tiver a v1.1.0 instalada:** desinstale a v1.1.0 antes de instalar a v1.2.0, pois esta compilação usa um certificado de desenvolvimento diferente.
 2. Abra o **Círculo**, toque em **Ativar meu círculo** e escolha o Círculo como app de identificação e bloqueio de chamadas.
 3. Toque em **Blindar agora** para completar as 4 camadas (especialmente **Agenda estrita**, **Bateria sem restrições** e **Escudo reforçado**).
 4. Em aparelhos Samsung ou Google Telefone, desative filtros de spam nativos concorrentes caso interfiram no papel do Círculo.
