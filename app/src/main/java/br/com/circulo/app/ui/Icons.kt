@@ -10,14 +10,16 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-/** Small, coherent 24-unit icon set; every outline shares the same weight. */
+/** Small, coherent 24-unit icon set; every outline shares the same 1.75px stroke weight. */
 object CirculoIcons {
     private fun icon(name: String, draw: PathBuilder.() -> Unit) = ImageVector.Builder(
         name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
     ).apply {
-        path(fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.7f,
+        path(
+            fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.75f,
             strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
-            pathFillType = PathFillType.NonZero, pathBuilder = draw)
+            pathFillType = PathFillType.NonZero, pathBuilder = draw,
+        )
     }.build()
 
     val Shield = icon("Shield") {
@@ -25,6 +27,13 @@ object CirculoIcons {
         curveTo(20f, 16f, 16f, 20f, 12f, 22f)
         curveTo(8f, 20f, 4f, 16f, 4f, 11f); verticalLineTo(6f); close()
         moveTo(8.5f, 12f); lineTo(11f, 14.5f); lineTo(15.5f, 10f)
+    }
+    val ShieldAlert = icon("ShieldAlert") {
+        moveTo(12f, 3f); lineTo(20f, 6f); verticalLineTo(11f)
+        curveTo(20f, 16f, 16f, 20f, 12f, 22f)
+        curveTo(8f, 20f, 4f, 16f, 4f, 11f); verticalLineTo(6f); close()
+        moveTo(12f, 8.5f); verticalLineTo(13f)
+        moveTo(12f, 16.2f); verticalLineTo(16.4f)
     }
     val History = icon("History") {
         moveTo(4f, 7f); curveTo(6f, 3f, 12f, 2f, 16f, 4f)
@@ -84,5 +93,27 @@ object CirculoIcons {
         moveTo(9f, 13f); verticalLineTo(5f); curveTo(9f, 2f, 13f, 2f, 13f, 5f); verticalLineTo(11f)
         curveTo(18f, 8f, 23f, 13f, 19f, 21f); horizontalLineTo(10f); lineTo(4f, 14f)
         curveTo(3f, 12f, 5f, 10f, 7f, 12f); lineTo(9f, 14f)
+    }
+    val Battery = icon("Battery") {
+        moveTo(4f, 7f); horizontalLineTo(17f); curveTo(18.1f, 7f, 19f, 7.9f, 19f, 9f)
+        verticalLineTo(15f); curveTo(19f, 16.1f, 18.1f, 17f, 17f, 17f)
+        horizontalLineTo(4f); curveTo(2.9f, 17f, 2f, 16.1f, 2f, 15f)
+        verticalLineTo(9f); curveTo(2f, 7.9f, 2.9f, 7f, 4f, 7f); close()
+        moveTo(22f, 10.5f); verticalLineTo(13.5f)
+        moveTo(11f, 9.5f); lineTo(8.5f, 12.2f); horizontalLineTo(11.5f); lineTo(9.5f, 14.8f)
+    }
+    val Copy = icon("Copy") {
+        moveTo(9f, 9f); horizontalLineTo(19f); verticalLineTo(20f); horizontalLineTo(9f); close()
+        moveTo(5f, 15f); verticalLineTo(5f); horizontalLineTo(15f)
+    }
+    val SearchCheck = icon("SearchCheck") {
+        moveTo(18f, 11f); arcToRelative(7f, 7f, 0f, true, true, -14f, 0f); arcToRelative(7f, 7f, 0f, true, true, 14f, 0f)
+        moveTo(21f, 21f); lineTo(16.2f, 16.2f)
+        moveTo(8.5f, 11f); lineTo(10.3f, 12.8f); lineTo(13.8f, 9.3f)
+    }
+    val Layers = icon("Layers") {
+        moveTo(12f, 3f); lineTo(21f, 8f); lineTo(12f, 13f); lineTo(3f, 8f); close()
+        moveTo(3f, 12.5f); lineTo(12f, 17.5f); lineTo(21f, 12.5f)
+        moveTo(3f, 16.5f); lineTo(12f, 21.5f); lineTo(21f, 16.5f)
     }
 }

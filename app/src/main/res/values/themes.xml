@@ -5,8 +5,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:colorAccent">#252A27</item>
-        <item name="android:windowBackground">#F7F7F3</item>
+        <item name="android:colorAccent">#146C4B</item>
+        <item name="android:windowBackground">#F6F6F1</item>
     </style>
     <style name="Theme.Circulo.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
