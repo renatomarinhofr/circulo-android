@@ -1,43 +1,24 @@
-# Verificação da versão 1.1.0
+# Verificação da versão 1.2.0
 
-Pacote `br.com.circulo.app`, código de versão 2. Nenhum código do aplicativo foi alterado para a publicação no GitHub.
+Pacote `br.com.circulo.app`, código de versão 3 (`1.2.0`).
 
-- Compilação do APK concluída.
-- 7 testes da política de chamadas aprovados.
-- Android Lint: 0 erros, 0 avisos e 6 informações sobre versões de dependências.
-- APK com assinatura de desenvolvimento verificada, igual à da versão 1.0.0.
-- Manifesto sem `INTERNET`, `READ_CONTACTS`, `READ_CALL_LOG` ou `CALL_PHONE`.
+- Compilação do APK de depuração (`:app:assembleDebug`) concluída.
+- 24 testes unitários (`PhoneNumberMatcherTest` e `ScreeningPolicyTest`) aprovados.
+- Android Lint (`:app:lintDebug` com `warningsAsErrors = true`): 0 erros, 0 avisos.
+- Validação do contrato visual (`npx @google/design.md lint DESIGN.md`): 0 erros, 0 avisos de contraste WCAG AA.
+- Manifesto sem permissão `INTERNET`; todas as artes geradas estão embutidas localmente em `app/src/main/res/drawable-nodpi/`.
 
-## Emulador
+## Emulador Android 16 (API 36)
 
-A versão foi executada em um Pixel 7 com Android 16/API 36. As chamadas usaram o modem virtual do emulador:
+Testado com chamadas reais simuladas pelo modem virtual (`adb emu gsm call`) com o contato salvo `+55 11 98765-4321`:
 
 | Cenário | Resultado observado |
 | --- | --- |
-| Número fora da agenda com proteção ativa | Rejeitado e registrado no histórico |
-| Mesmo número durante a pausa | Permitido, com estado de chamada tocando |
-| Contato salvo com proteção ativa | Permitido pelo Android |
+| Contato salvo (`+5511987654321`) | Permitido (`state=RINGING`) e registrado no diagnóstico como `Permitida · Contato_SP` |
+| Contato salvo com código de operadora (`01511987654321`) | Permitido (`state=RINGING`) mesmo com SIM em região diferente de `BR` |
+| Número fora da agenda com outro DDD (`+5521987654321`, mesmos 9 dígitos finais) | Rejeitado em ~51 ms pela Camada 1 e registrado em `Histórico` |
+| Número fora da agenda com código de operadora e outro DDD (`01521987654321`) | Rejeitado imediatamente pela Camada 1 |
+| Telemarketing (`03031234567`) | Rejeitado em ~51 ms pela Camada 1 |
+| Chamada fora da agenda com `ROLE_CALL_SCREENING` removido (`+5511944445555`) | Rejeitado em ~155 ms pela Camada 2 (`Escudo reforçado · fora da agenda`) |
 
-Também foram conferidos pausa e retomada, detalhe do histórico, filtro preservado entre abas, rotação, temas claro e escuro, fonte em 1,3×, janela ampla e navegação com animações desativadas. Os dados temporários de teste foram removidos.
-
-## No aparelho físico
-
-O fabricante e a operadora ainda precisam da conferência pelo [roteiro do celular](../README.md#conferir-no-celular). TalkBack, resposta tátil e desempenho em hardware físico não foram verificados. O histórico do aplicativo Telefone é independente dos registros do Círculo.
-
-## APK publicado
-
-Arquivo: `circulo-1.1.0-teste.apk`.
-
-SHA-256:
-
-```text
-f7ad916e07880e54eb22817c1cd18362487ec5e51049a98c1abb2f30d79f91c8
-```
-
-Certificado SHA-256:
-
-```text
-16c79cbfbdb6f33c78fbe81d258d44f8729bc2ea5094ba99615122e002fbb4d9
-```
-
-O APK atende às arquiteturas `arm64-v8a`, `armeabi-v7a`, `x86` e `x86_64`. A compatibilidade mínima é Android 10 com suporte a telefonia e filtragem de chamadas.
+Também foram inspecionados visualmente no emulador: telas `Proteção`, `Histórico`, `Ajustes`, folhas `Blindagem do aparelho` e `Testar um número`, temas escuro e claro, fonte ampliada em `1,3×` e layout amplo em paisagem (`NavigationRail`).

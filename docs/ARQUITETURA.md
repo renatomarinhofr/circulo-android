@@ -1,57 +1,44 @@
-# Filtro de chamadas do Círculo
+# Arquitetura e Blindagem do Círculo (v1.2.0)
 
-O Círculo usa `CallScreeningService`, disponibilizado pelo Android ao aplicativo que ocupa `RoleManager.ROLE_CALL_SCREENING`. O projeto suporta Android 10 ou superior, tem `minSdk = 29`, e compila com SDK 36.
+O Círculo usa uma defesa em duas camadas para impedir que números fora da agenda ou números ocultos furem o bloqueio em aparelhos Android reais (`minSdk = 29`, `targetSdk = 36`, **sem permissão `INTERNET`**).
 
-## A agenda permanece com o Android
+## Camada 1: `CirculoScreeningService` (`CallScreeningService`)
 
-O manifesto não declara `READ_CONTACTS`. Nessa condição, o Android entrega ao serviço apenas chamadas de números que não reconhece na agenda. O aplicativo não copia contatos e não implementa sua própria correspondência de números.
+- Atua quando o Círculo detém `RoleManager.ROLE_CALL_SCREENING` e responde ao Telecom antes de o telefone tocar (média observada em emulador Android 16: ~50 ms, bem abaixo do limite de 5.000 ms).
+- Avalia `DIRECTION_INCOMING` e também `DIRECTION_UNKNOWN` (mitigando falhas de fabricantes em VoLTE, Wi-Fi Calling e Dual-SIM), ignorando apenas `DIRECTION_OUTGOING` (respondendo explicitamente `ALLOW`).
+- Aceita esquemas `tel`, `sip` e `sips` (case-insensitive), consulta fallback em `gatewayInfo.originalAddress` e bloqueia identificadores nulos/restritos quando `blockHiddenNumbers` está ativo.
+- Nunca bloqueia chamadas de emergência (`PROPERTY_EMERGENCY_CALLBACK_MODE`, `PROPERTY_NETWORK_IDENTIFIED_EMERGENCY_CALL` e `TelephonyManager.isEmergencyNumber`).
+- Declarado com `android:directBootAware="true"`, lendo `ProtectionPreferences` em **Device-Protected Storage** (`createDeviceProtectedStorageContext()`) com migração automática das preferências de versões anteriores.
 
-Essa condição é parte do contrato de `ScreeningPolicy`: adicionar `READ_CONTACTS` exige revisar a decisão de bloqueio. Com essa permissão, o sistema também pode entregar chamadas de contatos ao serviço.
+## Verificação estrita da agenda (`PhoneNumberMatcher` + `ContactRepository`)
 
-Referências oficiais: [CallScreeningService](https://developer.android.com/reference/android/telecom/CallScreeningService) e [visão geral do Telecom](https://developer.android.com/develop/connectivity/telecom).
+Sem `READ_CONTACTS`, o Android decide sozinho se um número está na agenda usando `PhoneLookup`, que aplica correspondência da direita para a esquerda (`MIN_MATCH = 7`) e inclui diretórios sincronizados — permitindo que chamadas de outros DDDs com final semelhante furem o filtro sem jamais acionar o serviço.
 
-## A resposta precede o histórico
+Quando `READ_CONTACTS` é concedida (100% local, apenas índice em memória atualizado via `ContentObserver`):
 
-`CirculoScreeningService` ignora chamadas de saída. Para chamadas de entrada com esquema `tel`, consulta a preferência local e responde com `setDisallowCall(true)` e `setRejectCall(true)` quando a proteção está ativa e fora de pausa.
+- Normaliza `+55`, `55`, prefixos de seleção de operadora (`015`, `021`, `031`, `041`), `0` de tronco, URIs `sip:...@...`, números especiais (`0303`, `0800`, `4004`) e números internacionais.
+- Exige **igualdade estrita de DDD** sempre que ambos os lados possuem DDD.
+- Aceita equivalência do 9º dígito móvel brasileiro **somente dentro do mesmo DDD** (nunca para fixos ou DDDs diferentes).
+- Nunca faz correspondência por cauda de 7 dígitos.
 
-`respondToCall` acontece antes da gravação no banco. O Android exige a resposta em até cinco segundos. Depois da resposta, uma fila de IO serializa gravações, leituras e exclusões do histórico, sem bloquear novos callbacks na thread principal.
+Se o usuário optar por não conceder `READ_CONTACTS`, o app continua operando pelo pré-filtro padrão do Android e sinaliza isso no painel de Blindagem.
 
-Uma falha de banco ou o encerramento do processo antes da gravação podem impedir um registro no histórico. Isso não altera a decisão já enviada ao Android.
+## Camada 2: `FallbackCallReceiver` (Escudo Reforçado)
 
-O serviço mantém o registro do sistema (`setSkipCallLog(false)`) e pede para suprimir a notificação dos bloqueios. O aplicativo não requer uma notificação persistente nem um serviço em primeiro plano.
+O AOSP suprime chamadas com apresentação `PRESENTATION_RESTRICTED` / `PRESENTATION_UNKNOWN` / `PRESENTATION_UNAVAILABLE` do `CallScreeningService`, e alguns fabricantes/Dual-SIM deixam chamadas escaparem da Camada 1.
 
-## O prazo da pausa faz parte da decisão
+Quando o usuário ativa o Escudo Reforçado (`READ_CONTACTS`, `READ_PHONE_STATE`, `READ_CALL_LOG`, `ANSWER_PHONE_CALLS`):
 
-`ProtectionSettings` guarda `enabled` e `pauseUntilMillis`. Cada chamada compara o horário atual com esse prazo. O bloqueio volta quando `nowMillis >= pauseUntilMillis`, inclusive se o aplicativo estiver fechado normalmente.
+- Escuta `ACTION_PHONE_STATE_CHANGED` em `EXTRA_STATE_RINGING`, ignorando estritamente o primeiro broadcast sem `EXTRA_INCOMING_NUMBER`.
+- Rejeita via `TelecomManager.endCall()` números ocultos (quando `blockHiddenNumbers` está ativo) e números confirmadamente fora da agenda via `ContactRepository`.
+- **Invariante de segurança:** jamais desliga uma chamada com número identificável se `READ_CONTACTS` não estiver concedida ou se o aparelho ainda estiver bloqueado em Direct Boot.
+- Deduplica registros em `BlockedCallStore` dentro de uma janela de 5 segundos para evitar entradas duplicadas no histórico.
 
-O prazo usa o relógio do aparelho. Alterar manualmente esse relógio pode alterar a duração restante. Não há alarme, agendamento periódico ou trabalho em servidor.
+## Persistência local e diagnóstico
 
-## A interface reflete a função concedida
+- `BlockedCallStore` (SQLite v2, migração não-destrutiva a partir da v1) armazena até 200 bloqueios dos últimos 30 dias com o motivo exato (`OUTSIDE_CONTACTS`, `HIDDEN_NUMBER`, `FALLBACK_OUTSIDE_CONTACTS`, `FALLBACK_HIDDEN_NUMBER`) e os últimos 30 eventos locais de triagem (`screening_events`) para diagnóstico.
+- Backup automático e transferência de dados permanecem desativados no manifesto.
 
-O estado ativo exige a função de filtragem concedida, a preferência de bloqueio ligada e uma pausa expirada. A resposta da tela de permissão é conferida com `isRoleHeld`; o código não presume sucesso pelo retorno da atividade.
+## Identidade visual e acessibilidade
 
-`MainActivity.onResume` consulta novamente a função e o histórico. A gravação de novos bloqueios emite uma revisão que atualiza a lista enquanto o aplicativo está aberto. Revogar a função fora do aplicativo faz o indicador voltar a **Configurar** ao reabrir a tela. As preferências só anunciam uma alteração depois de `SharedPreferences.commit()` concluir.
-
-## O histórico fica no aparelho
-
-O banco SQLite armazena número e horário. A listagem contém até 200 bloqueios dos últimos 30 dias. Registros fora desse limite são removidos ao ler o histórico ou registrar um bloqueio. Sem essas operações, o arquivo pode conservar registros antigos até a próxima limpeza.
-
-O banco está na área privada do aplicativo. O manifesto desativa backup e transferência dos dados do aplicativo. Não há permissão `INTERNET`, `READ_CALL_LOG`, `READ_CONTACTS` ou `CALL_PHONE`. Salvar um contato abre o editor do Android para confirmação da pessoa.
-
-## Há chamadas fora do alcance do serviço
-
-O Android não entrega números com apresentação restrita, oculta ou indisponível ao `CallScreeningService`. Chamadas de WhatsApp e outros aplicativos também ficam fora deste filtro de chamadas telefônicas.
-
-O Círculo não promete bloquear toda modalidade de ligação. O funcionamento em um fabricante, operadora e versão do Android depende da integração do sistema e precisa ser conferido no aparelho.
-
-## A interface usa componentes nativos
-
-O aplicativo tem três destinos: proteção, histórico e ajustes. Usa navegação inferior em janelas compactas e `NavigationRail` a partir de 600 dp. Painéis e listas rolam para acomodar conteúdo e texto ampliado.
-
-Os títulos usam [Manrope, distribuída pelo Google Fonts](https://github.com/google/fonts/tree/main/ofl/manrope), incluída sob a licença OFL. Os demais textos usam a fonte do sistema. Ícones vetoriais e a marca foram desenhados no projeto.
-
-As animações Compose seguem a escala de duração do sistema. O círculo muda apenas com o estado da proteção. Não há animação contínua em repouso. A abertura usa `core-splashscreen`, um vetor animado e uma saída de 280 ms; quando as animações do Android estão desativadas, a saída remove a splash imediatamente. Não há condição de espera artificial.
-
-O tema fornece uma cópia de `LocalConfiguration` com o modo noturno correspondente à aparência escolhida no aplicativo. Isso permite que os painéis Material 3 usem ícones legíveis nas barras do sistema mesmo quando o tema do app difere do tema do Android, preservando densidade e escala de fonte.
-
-A versão 1.1.0 teve navegação, temas, texto ampliado, rotação e chamadas simuladas conferidos em um emulador Android 16. Essa evidência não mede fluidez em telefone físico nem integração com uma operadora. Veja [as verificações da entrega](VERIFICACAO.md).
+O contrato de design está versionado e validado em [DESIGN.md](../DESIGN.md) (`Circulo Obsidian Sanctuary`), utilizando artes locais em WebP (`app/src/main/res/drawable-nodpi/`) sem hotlinks externos, suporte a temas Claro/Escuro/Sistema, escala de fonte ampliada (`1.3×`), `NavigationRail` em telas `>= 600 dp`, alvos de toque mínimos de `48 dp` e respeito integral a `ValueAnimator.areAnimatorsEnabled()`.
