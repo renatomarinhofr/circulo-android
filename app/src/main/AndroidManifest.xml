@@ -5,6 +5,16 @@
     <uses-feature android:name="android.hardware.telephony" android:required="true"
         tools:ignore="UnnecessaryRequiredFeature" />
 
+    <!-- All permissions are 100% local/offline; INTERNET is never requested. -->
+    <!-- Optional strict contact verification: prevents loose 7-digit/DDD bypasses by Telecom. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Optional Layer-2 fallback shield for hidden/private numbers and OEM Dual-SIM bypasses. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <!-- Prevents OEM battery savers (Samsung, Xiaomi, Motorola) from sleeping the screening service. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <application
         android:name=".CirculoApplication"
         android:allowBackup="false"
@@ -26,11 +36,19 @@
         </activity>
         <service
             android:name=".screening.CirculoScreeningService"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="android.permission.BIND_SCREENING_SERVICE">
             <intent-filter>
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
+        <receiver
+            android:name=".screening.FallbackCallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

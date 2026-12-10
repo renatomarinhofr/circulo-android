@@ -2,6 +2,7 @@ package br.com.circulo.app
 
 import android.app.Application
 import br.com.circulo.app.data.BlockedCallStore
+import br.com.circulo.app.data.ContactRepository
 import br.com.circulo.app.data.ProtectionPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,4 +16,5 @@ class CirculoApplication : Application() {
     val historyScope = CoroutineScope(SupervisorJob() + historyDispatcher)
     val preferences by lazy { ProtectionPreferences(this) }
     val history by lazy { BlockedCallStore(this) }
+    val contacts by lazy { ContactRepository(this) }
 }
